@@ -1,0 +1,449 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Read it to me</title>
+<meta name="claude:search" content="A PDF read-aloud app: upload or drop a PDF and press Read it to me to hear it spoken by your browser's text-to-speech voice. The current sentence is highlighted as it reads, and you can click any sentence to start from there, change speed, accent and voice, or skip ahead. Like a simple audiobook player or screen reader for documents.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Spectral:wght@400;500&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0d0e18);--ink:light-dark(#14110f,#ecebf3);--mute:light-dark(#5d6170,#a3a6b8);--line:light-dark(#dfe1e8,#262a40);--acc:#1d2bd8;--accInk:#fff;--hl:light-dark(#dfe2ff,#26307a);--panel:light-dark(#f4f5f8,#151729)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+header{background:var(--acc);color:var(--accInk)}
+.wrap{max-width:1000px;margin:0 auto;padding:0 20px}
+header .wrap{display:flex;align-items:center;gap:16px;flex-wrap:wrap;padding-block:18px}
+h1{font:500 clamp(30px,5vw,44px)/1.05 Spectral,Georgia,serif;margin:0;flex:1}
+button,select,.btn{font:inherit;font-size:16px;min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);padding:0 16px;cursor:pointer}
+button:focus-visible,select:focus-visible,.btn:focus-within,input:focus-visible{outline:3px solid #8f98ff;outline-offset:2px}
+.btn{display:inline-flex;align-items:center;gap:8px;font-weight:600}
+header .btn{background:#fff;color:var(--acc);border:0}
+.btn input{position:absolute;opacity:0;width:1px;height:1px}
+#drop{margin:32px auto;border:2px dashed var(--line);border-radius:18px;padding:48px 24px;text-align:center;display:grid;gap:14px;justify-items:center;transition:border-color .2s,background .2s}
+#drop.over{border-color:var(--acc);background:var(--hl)}
+#drop svg{width:min(260px,70%);height:auto}
+#drop h2{font:500 28px/1.15 Spectral,Georgia,serif;margin:0}
+#drop p{margin:0;color:var(--mute);max-width:46ch}
+#drop .btn{background:var(--acc);color:var(--accInk);border:0}
+#bar{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line)}
+#bar .wrap{display:flex;flex-wrap:wrap;gap:10px;align-items:center;padding-block:12px}
+#play{background:var(--acc);color:var(--accInk);border:0;font-weight:600;min-width:170px;font-size:17px}
+.ctl{display:flex;align-items:center;gap:8px;color:var(--mute);font-size:14px}
+input[type=range]{accent-color:var(--acc);width:110px;height:44px}
+#voice,#accent{max-width:220px}
+#prog{height:4px;background:var(--line)}
+#prog div{height:100%;width:0;background:var(--acc);transition:width .3s}
+#meta{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;color:var(--mute);font-size:14px;margin:20px 0 4px}
+#doc{font:400 19px/1.75 Spectral,Georgia,serif;max-width:68ch;padding-bottom:40vh}
+#doc h3{font:600 13px/1 Inter,sans-serif;color:var(--mute);margin:36px 0 10px;padding-top:14px;border-top:1px solid var(--line)}
+#doc p{margin:0 0 1em}
+.s{cursor:pointer;border-radius:4px;transition:background .15s}
+.s:hover{background:var(--panel)}
+.s.on{background:var(--hl);box-shadow:0 0 0 3px var(--hl)}
+.tip{margin:0 auto;padding-bottom:10px;font-size:14px;color:var(--mute)}
+.note{background:var(--panel);border-radius:12px;padding:14px 16px;margin:20px 0;font-size:15px}
+.hide{display:none!important}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js"></script>
+</head>
+<body>
+<header><div class="wrap">
+  <h1>Read it to me</h1>
+  <label class="btn">Open a PDF<input type="file" id="file1" accept="application/pdf,.pdf"></label>
+</div></header>
+
+<div id="bar" class="hide">
+  <div class="wrap">
+    <button id="play" type="button">▶ Read it to me</button>
+    <button id="prev" type="button" aria-label="Previous sentence">⟨ Back</button>
+    <button id="next" type="button" aria-label="Next sentence">Skip ⟩</button>
+    <label class="ctl">Speed <input type="range" id="rate" min="0.5" max="2.5" step="0.1" value="1"><span id="rateV">1.0×</span></label>
+    <label class="ctl">Accent <select id="accent"></select></label>
+    <label class="ctl">Voice <select id="voice"></select></label>
+    <button id="try" type="button">Try voice</button>
+  </div>
+  <p id="vtip" class="wrap tip hide"></p>
+  <div id="prog"><div></div></div>
+</div>
+
+<main class="wrap">
+  <section id="drop">
+    <svg viewBox="0 0 260 150" aria-hidden="true">
+      <rect x="40" y="10" width="100" height="130" rx="8" fill="var(--panel)" stroke="var(--acc)" stroke-width="3"/>
+      <path d="M58 40h64M58 56h64M58 72h48M58 88h64M58 104h40" stroke="var(--mute)" stroke-width="5" stroke-linecap="round"/>
+      <path d="M60 56h50" stroke="var(--acc)" stroke-width="8" stroke-linecap="round" opacity=".35"/>
+      <path d="M165 60a22 22 0 0 1 0 30M182 46a44 44 0 0 1 0 58M199 32a66 66 0 0 1 0 86" fill="none" stroke="var(--acc)" stroke-width="5" stroke-linecap="round"/>
+    </svg>
+    <h2>Drop a PDF here</h2>
+    <p>Your file stays on this device. The text is pulled out of the PDF and read aloud by your browser's own voice, sentence by sentence.</p>
+    <label class="btn">Choose a PDF<input type="file" id="file2" accept="application/pdf,.pdf"></label>
+    <p id="status" role="status"></p>
+  </section>
+
+  <section id="reader" class="hide">
+    <div id="meta"><strong id="name"></strong><span id="pos"></span></div>
+    <div id="warn" class="note hide"></div>
+    <article id="doc"></article>
+  </section>
+</main>
+
+
+<script>
+{
+const $ = s => document.querySelector(s);
+const synth = window.speechSynthesis;
+let sents = [], cur = 0, playing = false, token = 0, voices = [], fileKey = '', timer = 0;
+
+const esc = t => String(t).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const store = {
+  get(k){ try { return localStorage.getItem(k) } catch { return null } },
+  set(k,v){ try { localStorage.setItem(k,v) } catch {} }
+};
+
+// ---------- voices: put the most natural ones first ----------
+const lang = (navigator.language || 'en').slice(0,2).toLowerCase();
+const NATURAL = /natural|neural|premium|enhanced|online|siri|^google/i;
+const NOVELTY = /compact|espeak|novelty|bad news|bells|bubbles|cellos|zarvox|whisper|trinoids|boing|jester|organ|superstar|wobble|albert|bahh|fred|junior|ralph|kathy|grandma|grandpa|eddy|flo\b|reed|rocko|sandy|shelley/i;
+function score(v){
+  let s = v.lang.toLowerCase().startsWith(lang) ? 100 : 0;
+  if (/natural|neural/i.test(v.name)) s += 40;
+  else if (/premium|enhanced/i.test(v.name)) s += 35;
+  else if (/online/i.test(v.name)) s += 30;
+  else if (/siri/i.test(v.name)) s += 25;
+  else if (/^google/i.test(v.name)) s += 20;
+  if (NOVELTY.test(v.name)) s -= 60;
+  return s;
+}
+const isNat = v => NATURAL.test(v.name);
+const ACCENTS = {us:'American', gb:'British', au:'Australian', ie:'Irish', in:'Indian', za:'South African', ca:'Canadian', nz:'New Zealand', sg:'Singaporean', hk:'Hong Kong', ph:'Filipino', ng:'Nigerian', ke:'Kenyan', tz:'Tanzanian'};
+let names; try { names = new Intl.DisplayNames(['en'], {type:'language'}) } catch {}
+const langName = k => { try { return names?.of(k) || k } catch { return k } };
+function accentOf(v){
+  const l = (v.lang || '').replace(/_/g,'-').toLowerCase();
+  if (/sct|scotland/.test(l)) return 'en-scotland';
+  const [lg, rg] = l.split('-');
+  return rg && /^([a-z]{2}|\d{3})$/.test(rg) ? lg + '-' + rg : lg;
+}
+function accentLabel(k){
+  if (k === 'en-scotland') return 'Scottish';
+  const [lg, rg] = k.split('-');
+  if (lg === 'en') return ACCENTS[rg] || (rg ? langName(k) : 'English');
+  return langName(k);
+}
+const shortName = v => v.name.replace(/^Microsoft\s+/,'').replace(/\s+-\s+.*$/,'').replace(/\s*Online \(Natural\)/i,'');
+
+function loadVoices(){
+  if (!synth) return;
+  voices = synth.getVoices().slice().sort((a,b) => score(b) - score(a) || a.name.localeCompare(b.name));
+  if (!voices.length) return;
+  const groups = new Map();
+  for (const v of voices){ const k = accentOf(v); if (!groups.has(k)) groups.set(k, []); groups.get(k).push(v); }
+  const keys = [...groups.keys()].sort((a,b) => accentLabel(a).localeCompare(accentLabel(b)));
+  const opt = k => `<option value="${esc(k)}">${esc(accentLabel(k))}${groups.get(k).some(isNat) ? ' · natural' : ''}</option>`;
+  const mine = keys.filter(k => k.split('-')[0] === lang), rest = keys.filter(k => k.split('-')[0] !== lang);
+  $('#accent').innerHTML = '<option value="">All accents</option>' +
+    (mine.length ? `<optgroup label="${esc(langName(lang))}">${mine.map(opt).join('')}</optgroup>` : '') +
+    (rest.length ? `<optgroup label="Other languages">${rest.map(opt).join('')}</optgroup>` : '');
+  const savedV = voices.find(v => v.name === store.get('ra-voice'));
+  let acc = store.get('ra-accent');
+  if (acc === null || (acc && !groups.has(acc))) acc = accentOf(savedV || voices[0]);
+  $('#accent').value = acc;
+  fillVoices(savedV && (!acc || accentOf(savedV) === acc) ? savedV.name : null);
+  const good = voices.some(v => isNat(v) && v.lang.toLowerCase().startsWith(lang));
+  $('#vtip').textContent = good ? '' : 'This browser only has basic voices. For much more natural reading, open this page in Microsoft Edge, or add an "Enhanced" voice in your computer’s speech settings.';
+  $('#vtip').classList.toggle('hide', good);
+}
+// the voice list shows only voices with the chosen accent, most natural first
+function fillVoices(pick){
+  const acc = $('#accent').value;
+  const list = voices.filter(v => !acc || accentOf(v) === acc);
+  $('#voice').innerHTML = list.map(v =>
+    `<option value="${esc(v.name)}">${esc(shortName(v))}${acc ? '' : ' (' + esc(accentLabel(accentOf(v))) + ')'}${isNat(v) ? ' · natural' : ''}</option>`).join('');
+  $('#voice').value = pick && list.some(v => v.name === pick) ? pick : (list[0]?.name || '');
+}
+const voice = () => voices.find(v => v.name === $('#voice').value);
+if (synth){ loadVoices(); synth.addEventListener?.('voiceschanged', loadVoices); }
+
+// ---------- PDF -> clean paragraphs ----------
+async function pageLines(page){
+  const tc = await page.getTextContent();
+  const lines = []; let ln = null;
+  for (const it of tc.items){
+    if (!('str' in it)) continue;
+    const x = it.transform[4], y = it.transform[5], h = Math.abs(it.transform[3]) || it.height || 10;
+    if (!it.str.trim()){ if (ln && it.str) ln.t += ' '; if (it.hasEOL) ln = null; continue; }
+    if (!ln || Math.abs(y - ln.y) > h * 0.6){ ln = {t:'', y, h, x1:x}; lines.push(ln); }
+    if (ln.t && !/\s$/.test(ln.t) && !/^\s/.test(it.str) && x - ln.x1 > h * 0.2) ln.t += ' ';
+    ln.t += it.str;
+    ln.x1 = Math.max(ln.x1, x + (it.width || 0));
+    ln.h = Math.max(ln.h, h);
+    if (it.hasEOL) ln = null;
+  }
+  return lines.map(l => ({...l, t: l.t.replace(/\s+/g,' ').trim()})).filter(l => l.t);
+}
+
+const lineKey = t => t.toLowerCase().replace(/\d+/g,'#').replace(/\s+/g,' ').trim();
+const PAGE_NO = /^[-–— ]*(page )?(#|[ivxlc]{1,6})( ?(of|\/) ?#)?[-–— ]*$/i;
+
+function stripHeadersFooters(pages){
+  const counts = new Map();
+  pages.forEach(lines => {
+    const edge = new Set([...lines.slice(0,2), ...lines.slice(-2)].map(l => lineKey(l.t)));
+    edge.forEach(k => counts.set(k, (counts.get(k) || 0) + 1));
+  });
+  const need = Math.max(3, Math.ceil(pages.length * 0.4));
+  return pages.map(lines => lines.filter((l,i) => {
+    if (i >= 2 && i < lines.length - 2) return true;
+    const k = lineKey(l.t);
+    return !(PAGE_NO.test(k) || (pages.length >= 3 && counts.get(k) >= need));
+  }));
+}
+
+function toParas(lines){
+  if (!lines.length) return [];
+  const gaps = [];
+  for (let i = 1; i < lines.length; i++){ const g = lines[i-1].y - lines[i].y; if (g > 0) gaps.push(g); }
+  gaps.sort((a,b) => a-b);
+  const hs = lines.map(l => l.h).sort((a,b) => a-b), hMid = hs[Math.floor(hs.length/2)];
+  const typ = Math.min(gaps[Math.floor(gaps.length/2)] || Infinity, hMid * 1.5);
+  const right = Math.max(...lines.map(l => l.x1));
+  const paras = []; let p = null;
+  lines.forEach((l,i) => {
+    const prev = lines[i-1];
+    let brk = !prev;
+    if (prev){
+      const g = prev.y - l.y;
+      if (g > typ * 1.45 || g < -typ * 0.5) brk = true;                           // blank space or new column
+      else if (Math.abs(l.h - prev.h) > prev.h * 0.2) brk = true;                   // font size change (heading)
+      else if (/[.!?:"”)]$/.test(prev.t) && prev.x1 < right - prev.h * 3) brk = true; // short last line
+      else if (/^([•▪●◦‣*–-]|\(?\d{1,2}[.)]|\(?[a-z][.)])\s/.test(l.t)) brk = true; // list item
+    }
+    if (brk){ p = {t: l.t}; paras.push(p); }
+    else p.t = /[A-Za-z]-$/.test(p.t) && /^[a-z]/.test(l.t) ? p.t.slice(0,-1) + l.t : p.t + ' ' + l.t;
+  });
+  return paras;
+}
+
+// ---------- sentences ----------
+const ABBR = /\b(?:mr|mrs|ms|dr|prof|sr|jr|st|vs|e\.g|i\.e|inc|ltd|co|corp|fig|figs|approx|dept|est|vol|pp|ch|sec|cf|al|jan|feb|mar|apr|jun|jul|aug|sep|sept|oct|nov|dec|u\.s|u\.k|a\.m|p\.m|ph\.d|[a-z])\.$/i;
+function splitSentences(text){
+  const out = [];
+  const re = /[.!?…]+["'”’)\]]*\s+(?=["'“‘(\[]?[A-Z0-9])/g;
+  let start = 0, m;
+  while ((m = re.exec(text))){
+    const end = m.index + m[0].length;
+    const piece = text.slice(start, end).trim();
+    if (m[0].trim() === '.' && ABBR.test(text.slice(Math.max(0, m.index - 12), m.index + 1))) continue;
+    if (/^\(?(\d{1,3}|[a-z]|[ivx]{1,4})[.)]$/i.test(piece)) continue;   // "1." list numbers
+    out.push(piece); start = end;
+  }
+  const rest = text.slice(start).trim(); if (rest) out.push(rest);
+  const final = [];
+  for (let p of out){
+    while (p.length > 260){
+      let cut = p.lastIndexOf(', ', 240);
+      if (cut < 80) cut = p.lastIndexOf(' ', 240);
+      if (cut < 40) cut = 240;
+      final.push(p.slice(0, cut + 1).trim());
+      p = p.slice(cut + 1).trim();
+    }
+    if (p) final.push(p);
+  }
+  return final;
+}
+
+// what the voice says (the page still shows the original text)
+const SAY = [
+  [/https?:\/\/\S+|www\.\S+/gi, 'link'],
+  [/\s?\[\d+(?:\s*[,–-]\s*\d+)*\]/g, ''],
+  [/^[•▪●◦‣*]\s*/, ''],
+  [/\be\.g\.,?/gi, 'for example,'],
+  [/\bi\.e\.,?/gi, 'that is,'],
+  [/\betc\./gi, 'et cetera.'],
+  [/\bvs\.?(?=\s)/gi, 'versus'],
+  [/\bapprox\./gi, 'approximately'],
+  [/\bw\/(?=\s|\w)/gi, 'with '],
+  [/\s&\s/g, ' and '],
+  [/(\d)\s?%/g, '$1 percent'],
+  [/(\d)\s?–\s?(\d)/g, '$1 to $2'],
+  [/\s*—\s*|\s+–\s+/g, ', '],
+  [/\s{2,}/g, ' ']
+];
+function sayText(t){
+  for (const [re, to] of SAY) t = t.replace(re, to);
+  t = t.trim();
+  if (t.length > 12 && !/[a-z]/.test(t)) t = t.charAt(0) + t.slice(1).toLowerCase();   // ALL-CAPS headings
+  if (!/[.!?…:;]["'”’)\]]*$/.test(t)) t += '.';                                       // falling tone at the end
+  return t;
+}
+
+async function openFile(file){
+  if (!file) return;
+  if (!/pdf$/i.test(file.type) && !/\.pdf$/i.test(file.name)){ $('#status').textContent = 'That file isn’t a PDF.'; return; }
+  stop();
+  $('#status').textContent = 'Opening…';
+  try {
+    const data = new Uint8Array(await file.arrayBuffer());
+    const pdf = await pdfjsLib.getDocument({data}).promise;
+    const pages = [];
+    for (let n = 1; n <= pdf.numPages; n++){
+      $('#status').textContent = `Reading page ${n} of ${pdf.numPages}…`;
+      pages.push(await pageLines(await pdf.getPage(n)));
+    }
+    const paras = [];
+    stripHeadersFooters(pages).forEach((lines, k) => {
+      toParas(lines).forEach((p, j) => {
+        const last = paras[paras.length - 1];
+        if (j === 0 && last && !/[.!?:"”)]$/.test(last.t) && /^[a-z]/.test(p.t))   // sentence carries over the page break
+          last.t = /[A-Za-z]-$/.test(last.t) ? last.t.slice(0,-1) + p.t : last.t + ' ' + p.t;
+        else paras.push({t: p.t, page: k + 1});
+      });
+    });
+    sents = [];
+    let html = '', shownPage = 0;
+    paras.forEach((p, pi) => {
+      if (p.page !== shownPage){ html += `<h3>Page ${p.page}</h3>`; shownPage = p.page; }
+      html += '<p>' + splitSentences(p.t).map(t => {
+        const i = sents.push({t, say: sayText(t), para: pi, page: p.page}) - 1;
+        return `<span class="s" data-i="${i}">${esc(t)}</span>`;
+      }).join(' ') + '</p>';
+    });
+    $('#doc').innerHTML = html;
+    $('#name').textContent = file.name;
+    fileKey = 'ra-pos:' + file.name + ':' + file.size;
+    cur = Math.min(+store.get(fileKey) || 0, Math.max(sents.length - 1, 0));
+    $('#drop').classList.add('hide');
+    $('#reader').classList.remove('hide');
+    $('#bar').classList.remove('hide');
+    const w = $('#warn');
+    if (!synth){ w.textContent = 'This browser can’t speak text aloud. Try Chrome, Edge or Safari.'; w.classList.remove('hide'); }
+    else if (!sents.length){ w.textContent = 'This PDF has no selectable text — it is probably a scanned image, so there is nothing to read aloud.'; w.classList.remove('hide'); }
+    else if (cur > 0){ w.textContent = 'Picking up where you left off. Click any sentence to start somewhere else.'; w.classList.remove('hide'); }
+    else w.classList.add('hide');
+    mark(false);
+  } catch (e){
+    console.error(e);
+    $('#status').textContent = 'Sorry, that PDF couldn’t be opened' + (/password/i.test(e?.name + e?.message) ? ' — it is password-protected.' : '.');
+  }
+}
+
+// ---------- speaking ----------
+function mark(scroll = true){
+  document.querySelectorAll('.s.on').forEach(e => e.classList.remove('on'));
+  const el = document.querySelector(`.s[data-i="${cur}"]`);
+  if (el){ el.classList.add('on'); if (scroll) el.scrollIntoView({block:'center', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth'}); }
+  const total = sents.length;
+  $('#prog div').style.width = total ? (cur / total * 100) + '%' : '0';
+  $('#pos').textContent = total ? `Page ${sents[cur]?.page ?? '–'} · sentence ${Math.min(cur+1,total)} of ${total}` : '';
+  if (fileKey) store.set(fileKey, cur);
+}
+
+function utter(text){
+  const u = new SpeechSynthesisUtterance(text);
+  u.rate = +$('#rate').value;
+  const v = voice();
+  if (v){ u.voice = v; u.lang = v.lang; }
+  return u;
+}
+
+// Reads several sentences of one paragraph in a single breath, so the voice keeps
+// its natural rhythm instead of stopping dead after every sentence.
+function speak(){
+  clearTimeout(timer);
+  if (!synth || cur >= sents.length){ finish(); return; }
+  const my = ++token;
+  if (synth.speaking || synth.pending) synth.cancel();
+  synth.resume();
+  const v = voice();
+  const max = v && /google/i.test(v.name) && !v.localService ? 180 : 360;   // Chrome's online voices cut out on long text
+  const para = sents[cur].para, parts = [];
+  let text = '', i = cur;
+  while (i < sents.length && sents[i].para === para){
+    const s = sents[i].say;
+    if (text && text.length + s.length + 1 > max) break;
+    parts.push({i, at: text ? text.length + 1 : 0});
+    text += (text ? ' ' : '') + s;
+    i++;
+  }
+  const next = i;
+  const u = utter(text);
+  u.onboundary = e => {
+    if (my !== token) return;
+    let k = parts[0].i;
+    for (const q of parts) if (e.charIndex >= q.at) k = q.i;
+    if (k !== cur){ cur = k; mark(); }
+  };
+  u.onend = () => {
+    if (my !== token || !playing) return;
+    cur = next;
+    if (cur >= sents.length) return finish();
+    mark();
+    const newPara = sents[cur].para !== para;
+    const pause = !newPara ? 0 : text.length < 70 ? 550 : 320;   // breathe between paragraphs, longer after headings
+    if (pause) timer = setTimeout(() => { if (my === token && playing) speak(); }, pause);
+    else speak();
+  };
+  u.onerror = e => { if (my !== token || e.error === 'interrupted' || e.error === 'canceled') return; playing = false; ui(); };
+  mark();
+  synth.speak(u);
+}
+
+function finish(){ playing = false; token++; cur = 0; ui(); mark(false); $('#play').textContent = '▶ Read it again'; }
+function stop(){ playing = false; token++; clearTimeout(timer); synth?.cancel(); ui(); }
+function play(){ if (!sents.length || !synth) return; playing = true; ui(); speak(); }
+function ui(){ $('#play').textContent = playing ? '❚❚ Pause' : '▶ Read it to me'; }
+function jump(i){ cur = Math.max(0, Math.min(sents.length - 1, i)); if (playing) speak(); else mark(); }
+
+// ---------- events ----------
+$('#play').addEventListener('click', () => playing ? stop() : play());
+$('#prev').addEventListener('click', () => jump(cur - 1));
+$('#next').addEventListener('click', () => jump(cur + 1));
+// play a short sample: the current sentence of the open PDF, or a greeting
+function preview(){
+  if (!synth) return;
+  if (playing) return speak();
+  token++; synth.cancel();
+  synth.speak(utter(sents.length ? sents[cur].say : 'Hello! This is how I’ll sound reading your document.'));
+}
+$('#try').addEventListener('click', preview);
+$('#accent').addEventListener('change', () => {
+  store.set('ra-accent', $('#accent').value);
+  fillVoices(null);
+  store.set('ra-voice', $('#voice').value);
+  preview();
+});
+$('#doc').addEventListener('click', e => {
+  const s = e.target.closest('.s'); if (!s) return;
+  cur = +s.dataset.i; playing = true; ui(); speak();
+});
+$('#rate').addEventListener('input', () => {
+  $('#rateV').textContent = (+$('#rate').value).toFixed(1) + '×';
+  store.set('ra-rate', $('#rate').value);
+});
+$('#rate').addEventListener('change', () => { if (playing) speak(); });
+$('#voice').addEventListener('change', () => { store.set('ra-voice', $('#voice').value); preview(); });
+for (const id of ['#file1','#file2']) $(id).addEventListener('change', e => { openFile(e.target.files[0]); e.target.value = ''; });
+
+const drop = $('#drop');
+['dragenter','dragover'].forEach(t => document.addEventListener(t, e => { e.preventDefault(); drop.classList.add('over'); }));
+['dragleave','drop'].forEach(t => document.addEventListener(t, e => { e.preventDefault(); if (t === 'drop' || !e.relatedTarget) drop.classList.remove('over'); }));
+document.addEventListener('drop', e => openFile(e.dataTransfer?.files?.[0]));
+
+document.addEventListener('keydown', e => {
+  if (e.target.closest('input,select,button') || !sents.length) return;
+  if (e.code === 'Space'){ e.preventDefault(); playing ? stop() : play(); }
+  else if (e.key === 'ArrowRight') jump(cur + 1);
+  else if (e.key === 'ArrowLeft') jump(cur - 1);
+});
+
+const r = store.get('ra-rate'); if (r){ $('#rate').value = r; $('#rateV').textContent = (+r).toFixed(1) + '×'; }
+if (!window.pdfjsLib) $('#status').textContent = 'The PDF reader didn’t load. Check your connection and reload the page.';
+window.addEventListener('pagehide', () => synth?.cancel());
+}
+</script>
+</body>
+</html>
