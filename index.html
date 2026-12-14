@@ -117,6 +117,26 @@ input[type=range]{accent-color:var(--acc);width:110px;height:44px}
 .kbar div{height:100%;width:0;background:var(--acc);transition:width .3s}
 .sheet audio{width:100%;margin-top:12px}
 #kstat,#kdone{margin:0;font-weight:600}
+.chk{display:flex!important;align-items:center;gap:10px;margin-top:14px;color:var(--ink)!important;font-size:15px!important}
+.chk input{width:22px;height:22px;accent-color:var(--acc)}
+#doc .hd{font-weight:600}
+.s.saved{text-decoration:underline;text-decoration-color:#d4a62a;text-decoration-thickness:3px;text-underline-offset:4px}
+#jsave[aria-pressed=true]{background:#f1c650;color:#1b1407;border-color:#d4a62a}
+#recent{width:100%;max-width:520px;text-align:start;margin-top:8px}
+#recent h3{font:600 14px/1.3 Inter,sans-serif;color:var(--mute);margin:0 0 6px}
+#recent div{display:flex;justify-content:space-between;gap:12px;padding:8px 0;border-top:1px solid var(--line);font-size:15px}
+#recent span{color:var(--mute);white-space:nowrap}
+#journal{position:fixed;top:0;right:0;bottom:0;z-index:40;width:min(420px,100vw);background:var(--bg);color:var(--ink);border-left:1px solid var(--line);box-shadow:-12px 0 32px rgba(0,0,0,.18);padding:18px;overflow:auto;display:flex;flex-direction:column;gap:8px}
+.jhead{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.jhead h2{font:600 22px/1.2 Inter,sans-serif;margin:0}
+#journal .sub{color:var(--mute);font-size:14px;margin:0}
+#jlist{display:grid;gap:12px;flex:1;align-content:start;margin-top:6px}
+.jit{border:1px solid var(--line);border-radius:12px;padding:12px;display:grid;gap:8px;background:var(--panel)}
+.jit q{font:400 17px/1.5 Spectral,Georgia,serif;quotes:"“" "”";cursor:pointer}
+.jit textarea{font:inherit;font-size:16px;min-height:64px;border:1px solid var(--line);border-radius:8px;padding:8px;background:var(--bg);color:var(--ink);resize:vertical}
+.jit .jrow{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:13px;color:var(--mute)}
+.jit .jrow button{min-height:36px;font-size:14px;padding:0 12px}
+.jfoot{margin-top:4px}
 .hide{display:none!important}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
@@ -166,6 +186,9 @@ input[type=range]{accent-color:var(--acc);width:110px;height:44px}
     <label class="ctl">Voice <select id="voice"></select></label>
     <button id="try" type="button">Try voice</button>
     <button id="mp3btn" type="button">Save as MP3</button>
+    <button id="jsave" type="button" aria-pressed="false" title="Save this sentence to your journal (S)">☆ Save</button>
+    <button id="jbtn" type="button">Journal</button>
+    <label class="ctl">Sleep <select id="sleep"><option value="0">Off</option><option value="15">15 min</option><option value="30">30 min</option><option value="45">45 min</option><option value="60">1 hour</option><option value="page">End of page</option></select><span id="sleepV"></span></label>
   </div>
   <p id="vtip" class="wrap tip hide"></p>
   <div id="prog"><div></div></div>
@@ -183,6 +206,7 @@ input[type=range]{accent-color:var(--acc);width:110px;height:44px}
     <p>Your file stays on this device. The text is pulled out of the PDF and read aloud by your browser's own voice, sentence by sentence.</p>
     <label class="btn">Choose a PDF<input type="file" id="file2" accept="application/pdf,.pdf"></label>
     <p id="status" role="status"></p>
+    <div id="recent" class="hide"></div>
   </section>
 
   <section id="reader" class="hide">
@@ -192,6 +216,15 @@ input[type=range]{accent-color:var(--acc);width:110px;height:44px}
   </section>
 </main>
 
+
+<aside id="journal" class="hide" aria-label="Reading journal">
+  <div class="jhead"><h2>Reading journal</h2><button type="button" id="jclose" aria-label="Close journal">✕</button></div>
+  <p class="sub" id="jdoc"></p>
+  <div id="jlist"></div>
+  <div class="row jfoot"><button type="button" id="jcopy">Copy all</button><button type="button" id="jdown">Download notes</button></div>
+  <p class="sub" id="jmsg" role="status"></p>
+</aside>
+<audio id="keep" loop playsinline preload="auto" class="hide"></audio>
 
 <div id="mp3" class="modal hide" role="dialog" aria-modal="true" aria-labelledby="mp3h">
   <div class="sheet">
@@ -207,6 +240,7 @@ input[type=range]{accent-color:var(--acc);width:110px;height:44px}
         <label>To page <input type="number" id="pto" min="1" value="1"></label>
         <label>Speed <select id="kspeed"><option value="0.85">Slower</option><option value="1" selected>Normal</option><option value="1.15">Faster</option><option value="1.3">Fast</option></select></label>
       </div>
+      <label class="chk"><input type="checkbox" id="kchap" checked> Make it an audiobook: chapters, cover art and title <span id="kchapn"></span></label>
       <p id="kest" class="sub" style="margin-top:12px"></p>
       <div class="row">
         <button id="kstart" type="button" class="primary">Make MP3</button>
@@ -364,7 +398,7 @@ function toParas(lines){
       else if (/[.!?:"”)]$/.test(prev.t) && prev.x1 < right - prev.h * 3) brk = true; // short last line
       else if (/^([•▪●◦‣*–-]|\(?\d{1,2}[.)]|\(?[a-z][.)])\s/.test(l.t)) brk = true; // list item
     }
-    if (brk){ p = {t: l.t}; paras.push(p); }
+    if (brk){ p = {t: l.t, h: l.h}; paras.push(p); }
     else p.t = /[A-Za-z]-$/.test(p.t) && /^[a-z]/.test(l.t) ? p.t.slice(0,-1) + l.t : p.t + ' ' + l.t;
   });
   return paras;
@@ -423,53 +457,137 @@ function sayText(t){
   return t;
 }
 
+let doc = null;
+// progress messages: on the start screen, or above the document when one is already open
+function say(msg){
+  $('#status').textContent = msg;
+  if (!$('#reader').classList.contains('hide')){ $('#warn').textContent = msg; $('#warn').classList.remove('hide'); }
+}
+// the PDF's own table of contents (bookmarks), as [{title, page}]
+async function outlinePages(pdf){
+  const out = [], items = await pdf.getOutline() || [];
+  for (const it of items.slice(0, 200)){
+    let dest = it.dest;
+    if (typeof dest === 'string') dest = await pdf.getDestination(dest);
+    if (!Array.isArray(dest) || !dest[0]) continue;
+    const page = typeof dest[0] === 'object' ? await pdf.getPageIndex(dest[0]) + 1 : dest[0] + 1;
+    const title = String(it.title || '').replace(/\s+/g, ' ').trim();
+    if (title && page >= 1) out.push({title, page});
+  }
+  return out.sort((a, b) => a.page - b.page);
+}
+// ---------- scanned pages: on-device text recognition (Tesseract) ----------
+const TESS = 'https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js';
+let tessP = null;
+function loadTess(){
+  return tessP ||= new Promise((ok, no) => {
+    if (window.Tesseract) return ok();
+    const sc = document.createElement('script'); sc.src = TESS;
+    sc.onload = () => window.Tesseract ? ok() : no(new Error('no Tesseract')); sc.onerror = () => { tessP = null; no(new Error('load failed')); };
+    document.head.appendChild(sc);
+  });
+}
+async function ocrPages(pdf, nums){
+  say('Getting the text reader ready for scanned pages…');
+  await loadTess();
+  let at = 0;
+  const w = await Tesseract.createWorker('eng', 1, {
+    workerPath: 'https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/worker.min.js',
+    corePath: 'https://cdn.jsdelivr.net/npm/tesseract.js-core@5.1.1',
+    langPath: 'https://cdn.jsdelivr.net/npm/@tesseract.js-data/eng@1.0.0/4.0.0_best_int',
+    logger: m => { if (m.status === 'recognizing text') say(`Reading scanned page ${at} of ${nums.length}… ${Math.round(m.progress * 100)}%`); }
+  });
+  const out = {};
+  try {
+    for (const n of nums){
+      at++;
+      say(`Reading scanned page ${at} of ${nums.length}…`);
+      const page = await pdf.getPage(n);
+      const vp = page.getViewport({scale: Math.min(3, 2200 / page.getViewport({scale: 1}).width)});
+      const c = document.createElement('canvas'); c.width = Math.ceil(vp.width); c.height = Math.ceil(vp.height);
+      const ctx = c.getContext('2d'); ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, c.width, c.height);
+      await page.render({canvasContext: ctx, viewport: vp}).promise;
+      const {data} = await w.recognize(c);
+      out[n] = ocrParas(data.text || '');
+      c.width = c.height = 0;
+    }
+  } finally { await w.terminate(); }
+  return out;
+}
+function ocrParas(text){
+  return text.split(/\n\s*\n/).map(b => b.split('\n').map(x => x.trim()).filter(Boolean)
+    .reduce((a, l) => !a ? l : /[A-Za-z]-$/.test(a) && /^[a-z]/.test(l) ? a.slice(0, -1) + l : a + ' ' + l, ''))
+    .map(t => t.replace(/\s+/g, ' ').trim()).filter(t => t.length > 1 && /[A-Za-z0-9]/.test(t)).map(t => ({t, h: 0}));
+}
+
 async function openFile(file){
   if (!file) return;
   if (!/pdf$/i.test(file.type) && !/\.pdf$/i.test(file.name)){ $('#status').textContent = 'That file isn’t a PDF.'; return; }
   stop();
-  $('#status').textContent = 'Opening…';
+  say('Opening…');
   try {
     const data = new Uint8Array(await file.arrayBuffer());
     const pdf = await pdfjsLib.getDocument({data}).promise;
     const pages = [];
     for (let n = 1; n <= pdf.numPages; n++){
-      $('#status').textContent = `Reading page ${n} of ${pdf.numPages}…`;
+      say(`Reading page ${n} of ${pdf.numPages}…`);
       pages.push(await pageLines(await pdf.getPage(n)));
+    }
+    // pages with (almost) no text are scans: read them with on-device text recognition
+    const scanned = pages.map((l, k) => l.reduce((t, x) => t + x.t.length, 0) < 25 ? k + 1 : 0).filter(Boolean);
+    let ocr = {}, ocrFail = false;
+    if (scanned.length){
+      try { ocr = await ocrPages(pdf, scanned); } catch (e){ console.error(e); ocrFail = true; }
     }
     const paras = [];
     stripHeadersFooters(pages).forEach((lines, k) => {
-      toParas(lines).forEach((p, j) => {
+      const list = ocr[k + 1] ? ocr[k + 1] : toParas(lines);
+      list.forEach((p, j) => {
         const last = paras[paras.length - 1];
         if (j === 0 && last && !/[.!?:"”)]$/.test(last.t) && /^[a-z]/.test(p.t))   // sentence carries over the page break
           last.t = /[A-Za-z]-$/.test(last.t) ? last.t.slice(0,-1) + p.t : last.t + ' ' + p.t;
-        else paras.push({t: p.t, page: k + 1});
+        else paras.push({t: p.t, h: p.h || 0, page: k + 1, scan: !!ocr[k + 1]});
       });
     });
+    // headings: noticeably bigger type than the body text, short, no full stop
+    const sizes = {};   // body text size = the type size that carries the most text
+    paras.forEach(p => { if (p.h){ const k = Math.round(p.h * 2) / 2; sizes[k] = (sizes[k] || 0) + p.t.length; } });
+    const body = +(Object.entries(sizes).sort((a, b) => b[1] - a[1])[0]?.[0] || 0);
+    paras.forEach(p => { p.head = !!(body && p.h > body * 1.18 && p.t.length < 120 && !/[.!?,;]$/.test(p.t)); });
     sents = [];
     let html = '', shownPage = 0;
     paras.forEach((p, pi) => {
-      if (p.page !== shownPage){ html += `<h3>Page ${p.page}</h3>`; shownPage = p.page; }
-      html += '<p>' + splitSentences(p.t).map(t => {
+      if (p.page !== shownPage){ html += `<h3>Page ${p.page}${p.scan ? ' · scanned' : ''}</h3>`; shownPage = p.page; }
+      html += `<p${p.head ? ' class="hd"' : ''}>` + splitSentences(p.t).map(t => {
         const i = sents.push({t, say: sayText(t), para: pi, page: p.page}) - 1;
         return `<span class="s" data-i="${i}">${esc(t)}</span>`;
       }).join(' ') + '</p>';
     });
+    doc = {name: file.name, title: file.name.replace(/\.pdf$/i, ''), pages: pdf.numPages, paras, outline: [], scanned: scanned.length, ocrFail};
+    try {
+      const info = await pdf.getMetadata();
+      const t = info?.info?.Title;
+      if (t && typeof t === 'string' && t.trim().length > 2 && !/^untitled|\.(docx?|pdf)$|^microsoft/i.test(t.trim())) doc.title = t.trim();
+    } catch {}
+    try { doc.outline = await outlinePages(pdf); } catch {}
     $('#doc').innerHTML = html;
     $('#name').textContent = file.name;
     fileKey = 'ra-pos:' + file.name + ':' + file.size;
+    jload();
     cur = Math.min(+store.get(fileKey) || 0, Math.max(sents.length - 1, 0));
     $('#drop').classList.add('hide');
     $('#reader').classList.remove('hide');
     $('#bar').classList.remove('hide');
     const w = $('#warn');
     if (!synth){ w.textContent = 'This browser can’t speak text aloud. Try Chrome, Edge or Safari.'; w.classList.remove('hide'); }
-    else if (!sents.length){ w.textContent = 'This PDF has no selectable text — it is probably a scanned image, so there is nothing to read aloud.'; w.classList.remove('hide'); }
+    else if (!sents.length){ w.textContent = ocrFail ? 'This PDF is scanned, and the text reader couldn’t load. Check your internet connection and open it again.' : 'No readable text was found in this PDF.'; w.classList.remove('hide'); }
+    else if (scanned.length){ w.textContent = (ocrFail ? `${scanned.length} scanned page${scanned.length > 1 ? 's' : ''} couldn’t be read (the text reader didn’t load).` : `${scanned.length} scanned page${scanned.length > 1 ? 's were' : ' was'} read with text recognition. A few words may be off.`) + (cur > 0 ? ' Picking up where you left off.' : ''); w.classList.remove('hide'); }
     else if (cur > 0){ w.textContent = 'Picking up where you left off. Click any sentence to start somewhere else.'; w.classList.remove('hide'); }
     else w.classList.add('hide');
     mark(false);
   } catch (e){
     console.error(e);
-    $('#status').textContent = 'Sorry, that PDF couldn’t be opened' + (/password/i.test(e?.name + e?.message) ? ' — it is password-protected.' : '.');
+    say('Sorry, that PDF couldn’t be opened' + (/password/i.test(e?.name + e?.message) ? ' — it is password-protected.' : '.'));
   }
 }
 
@@ -481,7 +599,8 @@ function mark(scroll = true){
   const total = sents.length;
   $('#prog div').style.width = total ? (cur / total * 100) + '%' : '0';
   $('#pos').textContent = total ? `Page ${sents[cur]?.page ?? '–'} · sentence ${Math.min(cur+1,total)} of ${total}` : '';
-  if (fileKey) store.set(fileKey, cur);
+  if (fileKey){ store.set(fileKey, cur); recentSave(); }
+  jmark();
 }
 
 function utter(text){
@@ -497,6 +616,7 @@ function utter(text){
 function speak(){
   clearTimeout(timer);
   if (!synth || cur >= sents.length){ finish(); return; }
+  if (sleepDue()){ stop(); sleepOff('Sleep timer: stopped reading. Sleep well.'); return; }
   const my = ++token;
   if (synth.speaking || synth.pending) synth.cancel();
   synth.resume();
@@ -534,10 +654,10 @@ function speak(){
   synth.speak(u);
 }
 
-function finish(){ playing = false; token++; cur = 0; ui(); mark(false); $('#play').textContent = '▶ Read it again'; }
+function finish(){ playing = false; token++; cur = 0; ui(); mark(false); $('#play').textContent = '▶ Read it again'; sleepOff(); }
 function stop(){ playing = false; token++; clearTimeout(timer); synth?.cancel(); ui(); }
 function play(){ if (!sents.length || !synth) return; playing = true; ui(); speak(); }
-function ui(){ $('#play').textContent = playing ? '❚❚ Pause' : '▶ Read it to me'; }
+function ui(){ $('#play').textContent = playing ? '❚❚ Pause' : '▶ Read it to me'; media(); }
 function jump(i){ cur = Math.max(0, Math.min(sents.length - 1, i)); if (playing) speak(); else mark(); }
 
 // ---------- events ----------
@@ -586,6 +706,124 @@ const r = store.get('ra-rate'); if (r){ $('#rate').value = r; $('#rateV').textCo
 if (!window.pdfjsLib) $('#status').textContent = 'The PDF reader didn’t load. Check your connection and reload the page.';
 window.addEventListener('pagehide', () => synth?.cancel());
 
+// ---------- phone listening: lock-screen controls, sleep timer, recent documents ----------
+// Browsers only show lock-screen controls for pages playing audio, so a silent loop plays while reading.
+(() => {
+  const n = 24000, b = new ArrayBuffer(44 + n * 2), v = new DataView(b), w = (o, t) => [...t].forEach((c, i) => v.setUint8(o + i, c.charCodeAt(0)));
+  w(0, 'RIFF'); v.setUint32(4, 36 + n * 2, true); w(8, 'WAVEfmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+  v.setUint32(24, 24000, true); v.setUint32(28, 48000, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true); w(36, 'data'); v.setUint32(40, n * 2, true);
+  $('#keep').src = URL.createObjectURL(new Blob([b], {type: 'audio/wav'}));
+})();
+function media(){
+  const k = $('#keep');
+  if (playing) k.play().catch(() => {}); else k.pause();
+  const ms = navigator.mediaSession; if (!ms) return;
+  try {
+    if (doc && window.MediaMetadata) ms.metadata = new MediaMetadata({title: doc.title, artist: 'Audiobot', album: `Page ${sents[cur]?.page || 1} of ${doc.pages}`,
+      artwork: [{src: document.querySelector('link[rel=apple-touch-icon]')?.href || '', sizes: '180x180', type: 'image/png'}]});
+    ms.playbackState = playing ? 'playing' : 'paused';
+  } catch {}
+}
+if (navigator.mediaSession){
+  const ms = navigator.mediaSession, h = (a, f) => { try { ms.setActionHandler(a, f); } catch {} };
+  h('play', () => play()); h('pause', () => stop()); h('stop', () => stop());
+  h('previoustrack', () => jump(cur - 1)); h('nexttrack', () => jump(cur + 1));
+  h('seekbackward', () => jump(cur - 3)); h('seekforward', () => jump(cur + 3));
+}
+$('#keep').addEventListener('pause', () => { if (playing && document.hidden) stop(); });   // paused from the lock screen or headphones
+
+let sleepAt = 0, sleepPage = 0, sleepTick = 0;
+function sleepDue(){ return (sleepAt && Date.now() >= sleepAt) || (sleepPage && sents[cur] && sents[cur].page !== sleepPage); }
+function sleepOff(msg){
+  sleepAt = sleepPage = 0; clearInterval(sleepTick); $('#sleep').value = '0'; $('#sleepV').textContent = '';
+  if (msg){ $('#warn').textContent = msg; $('#warn').classList.remove('hide'); }
+}
+$('#sleep').addEventListener('change', () => {
+  const v = $('#sleep').value; clearInterval(sleepTick); sleepAt = sleepPage = 0; $('#sleepV').textContent = '';
+  if (v === 'page') sleepPage = sents[cur]?.page || 1;
+  else if (+v){
+    sleepAt = Date.now() + v * 60000;
+    const show = () => { const m = Math.ceil((sleepAt - Date.now()) / 60000); $('#sleepV').textContent = m > 0 ? `${m} min left` : '';
+      if (m <= 0 && playing){ stop(); sleepOff('Sleep timer: stopped reading. Sleep well.'); } };
+    show(); sleepTick = setInterval(show, 15000);
+  }
+});
+
+function recentSave(){
+  if (!doc || !sents.length) return;
+  let list; try { list = JSON.parse(store.get('ra-recent') || '[]'); } catch { list = []; }
+  list = list.filter(r => r.key !== fileKey);
+  list.unshift({key: fileKey, name: doc.name, page: sents[cur]?.page || 1, pages: doc.pages, pct: Math.round(cur / sents.length * 100), when: Date.now()});
+  store.set('ra-recent', JSON.stringify(list.slice(0, 6)));
+}
+function recentShow(){
+  let list; try { list = JSON.parse(store.get('ra-recent') || '[]'); } catch { list = []; }
+  if (!list.length) return;
+  const when = t => { const d = Math.floor((Date.now() - t) / 864e5); return d < 1 ? 'today' : d < 2 ? 'yesterday' : `${d} days ago`; };
+  $('#recent').innerHTML = '<h3>Pick up where you left off: open the same PDF again</h3>' + list.map(r =>
+    `<div><strong>${esc(r.name)}</strong><span>page ${+r.page} of ${+r.pages} · ${+r.pct}% · ${when(+r.when)}</span></div>`).join('');
+  $('#recent').classList.remove('hide');
+}
+recentShow();
+
+// ---------- reading journal: saved sentences with your notes, per document ----------
+let journal = [];
+const jkey = () => 'ra-journal:' + fileKey;
+function jload(){
+  try { journal = JSON.parse(store.get(jkey()) || '[]'); } catch { journal = []; }
+  // re-find each saved sentence by its text, in case the document is split a little differently
+  journal.forEach(j => { if (sents[j.i]?.t !== j.t){ const k = sents.findIndex(s => s.t === j.t); if (k >= 0) j.i = k; } });
+  jpaint();
+}
+function jstore(){ store.set(jkey(), JSON.stringify(journal)); }
+function jpaint(){
+  document.querySelectorAll('.s.saved').forEach(e => e.classList.remove('saved'));
+  journal.forEach(j => document.querySelector(`.s[data-i="${j.i}"]`)?.classList.add('saved'));
+  $('#jbtn').textContent = journal.length ? `Journal (${journal.length})` : 'Journal';
+  jmark();
+  if (!$('#journal').classList.contains('hide')) jrender();
+}
+function jmark(){ const on = journal.some(j => j.i === cur); $('#jsave').setAttribute('aria-pressed', on); $('#jsave').textContent = on ? '★ Saved' : '☆ Save'; }
+function jtoggle(i = cur){
+  if (!sents[i]) return;
+  const k = journal.findIndex(j => j.i === i);
+  if (k >= 0) journal.splice(k, 1);
+  else { journal.push({i, t: sents[i].t, page: sents[i].page, note: '', at: Date.now()}); journal.sort((a, b) => a.i - b.i); }
+  jstore(); jpaint();
+}
+function jrender(){
+  $('#jdoc').textContent = doc ? doc.name : '';
+  $('#jlist').innerHTML = journal.length ? journal.map((j, k) => `<div class="jit" data-k="${k}">
+      <q data-i="${j.i}" title="Go to this sentence">${esc(j.t)}</q>
+      <textarea aria-label="Your note" placeholder="Add a note…">${esc(j.note || '')}</textarea>
+      <div class="jrow"><span>Page ${+j.page}</span><button type="button" class="jdel">Remove</button></div></div>`).join('')
+    : '<p class="sub">Press ☆ Save while listening (or the S key) to keep the current sentence here, then add your own notes.</p>';
+}
+function jtext(){
+  return `Reading journal: ${doc?.title || ''}\n\n` + journal.map(j => `“${j.t}”\n(page ${j.page})` + (j.note ? `\nNote: ${j.note}` : '')).join('\n\n') + '\n';
+}
+$('#jsave').addEventListener('click', () => jtoggle());
+$('#jbtn').addEventListener('click', () => { jrender(); $('#journal').classList.remove('hide'); $('#jclose').focus(); });
+$('#jclose').addEventListener('click', () => { $('#journal').classList.add('hide'); $('#jbtn').focus(); });
+$('#jlist').addEventListener('click', e => {
+  const it = e.target.closest('.jit'); if (!it) return;
+  if (e.target.closest('.jdel')){ journal.splice(+it.dataset.k, 1); jstore(); jpaint(); }
+  else if (e.target.closest('q')) jump(+e.target.closest('q').dataset.i);
+});
+$('#jlist').addEventListener('input', e => { const it = e.target.closest('.jit'); if (it && e.target.tagName === 'TEXTAREA'){ journal[+it.dataset.k].note = e.target.value; jstore(); } });
+$('#jcopy').addEventListener('click', async () => {
+  try { await navigator.clipboard.writeText(jtext()); $('#jmsg').textContent = 'Copied.'; } catch { $('#jmsg').textContent = 'Couldn’t copy here. Use Download notes instead.'; }
+});
+$('#jdown').addEventListener('click', () => {
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([jtext()], {type: 'text/plain'}));
+  a.download = (doc?.title || 'audiobot') + ' - journal.txt'; document.body.appendChild(a); a.click(); a.remove();
+  $('#jmsg').textContent = window.self === window.top ? '' : 'If nothing downloaded, use Copy all, or open Audiobot at audiobot.supplybot.us.';
+});
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape' && !$('#journal').classList.contains('hide')) $('#journal').classList.add('hide');
+  if ((e.key === 's' || e.key === 'S') && !e.metaKey && !e.ctrlKey && !e.target.closest('input,select,textarea,button,summary') && sents.length) jtoggle();
+});
+
 // ---------- Save as MP3: an AI voice (Kokoro) runs in a background worker on this device ----------
 const KVOICES = [['af_heart','Heart','female'],['af_bella','Bella','female'],['af_nicole','Nicole','female, soft'],['af_sarah','Sarah','female'],['af_aoede','Aoede','female'],['af_kore','Kore','female'],['am_michael','Michael','male'],['am_fenrir','Fenrir','male'],['am_puck','Puck','male'],
   ['bf_emma','Emma','female'],['bf_isabella','Isabella','female'],['bf_alice','Alice','female'],['bf_lily','Lily','female'],['bm_george','George','male'],['bm_fable','Fable','male'],['bm_lewis','Lewis','male'],['bm_daniel','Daniel','male']];
@@ -627,16 +865,16 @@ const lastPage = () => sents.length ? sents[sents.length - 1].page : 1;
 const mins = s => s < 60 ? `${Math.max(1, Math.round(s))} sec` : s < 3600 ? `${Math.round(s / 60)} min` : `${Math.floor(s / 3600)} h ${Math.round(s % 3600 / 60)} min`;
 
 function kchunks(from, to){
-  const out = []; let text = '', para = -1;
+  const out = []; let text = '', para = -1, s0 = 0;
   for (const s of sents){
     if (s.page < from || s.page > to) continue;
     if (s.para !== para || (text && text.length + s.say.length + 1 > 300)){
-      if (text) out.push({t: text, pause: s.para !== para ? (text.length < 70 ? 0.65 : 0.4) : 0.12});
-      text = ''; para = s.para;
+      if (text) out.push({t: text, s0, pause: s.para !== para ? (text.length < 70 ? 0.65 : 0.4) : 0.12});
+      text = ''; para = s.para; s0 = sents.indexOf(s);
     }
     text += (text ? ' ' : '') + s.say;
   }
-  if (text) out.push({t: text, pause: 0.6});
+  if (text) out.push({t: text, s0, pause: 0.6});
   return out;
 }
 function krange(){
@@ -647,9 +885,75 @@ function krange(){
 }
 function kestimate(){
   const [a, b] = krange();
+  const nch = kchapters(a, b).length;
+  $('#kchapn').textContent = nch ? `(${nch} chapters)` : '';
   const chars = kchunks(a, b).reduce((t, c) => t + c.t.length, 0);
   $('#kest').textContent = chars ? `Pages ${a}–${b}: about ${mins(chars / CPS / +$('#kspeed').value)} of audio. Making it takes roughly as long as listening on most computers, often less.` : 'There’s no readable text on those pages.';
 }
+// chapters for the audiobook: the PDF's bookmarks, else its headings, else one per page
+function kchapters(from, to){
+  const firstOfPara = pi => sents.findIndex(s => s.para === pi);
+  let list = [];
+  if (doc?.outline?.length){
+    for (const o of doc.outline){
+      if (o.page < from || o.page > to) continue;
+      const pi = doc.paras.findIndex(p => p.page >= o.page);
+      if (pi >= 0) list.push({title: o.title, s: firstOfPara(pi)});
+    }
+  }
+  if (list.length < 2){
+    list = doc.paras.map((p, pi) => ({p, pi})).filter(({p}) => p.head && p.page >= from && p.page <= to)
+      .map(({p, pi}) => ({title: p.t.slice(0, 90), s: firstOfPara(pi)}));
+  }
+  if (list.length < 2 && to > from){
+    list = [];
+    for (let pg = from; pg <= to; pg++){ const s = sents.findIndex(x => x.page === pg); if (s >= 0) list.push({title: `Page ${pg}`, s}); }
+  }
+  list = list.filter(c => c.s >= 0).sort((a, b) => a.s - b.s).filter((c, i, a) => !i || c.s !== a[i - 1].s);
+  return list.length >= 2 ? list : [];
+}
+// ID3v2.3 tag: title, artist, album, cover art and chapters (CHAP/CTOC), placed at the start of the MP3
+function id3(meta){
+  const te = new TextEncoder();
+  const cat = (...a) => { const o = new Uint8Array(a.reduce((t, x) => t + x.length, 0)); let p = 0; for (const x of a){ o.set(x, p); p += x.length; } return o; };
+  const be32 = n => new Uint8Array([n >>> 24 & 255, n >>> 16 & 255, n >>> 8 & 255, n & 255]);
+  const u16 = str => { const b = new Uint8Array(4 + str.length * 2); b[0] = 0xFF; b[1] = 0xFE; for (let i = 0; i < str.length; i++){ const c = str.charCodeAt(i); b[2 + i * 2] = c & 255; b[3 + i * 2] = c >> 8; } return b; };
+  const latin = str => cat(te.encode(str), new Uint8Array([0]));
+  const frame = (id, body) => cat(te.encode(id), be32(body.length), new Uint8Array([0, 0]), body);
+  const text = (id, str) => frame(id, cat(new Uint8Array([1]), u16(str)));
+  const fr = [text('TIT2', meta.title), text('TPE1', 'Audiobot'), text('TALB', meta.title), text('TCON', 'Audiobook')];
+  if (meta.cover) fr.push(frame('APIC', cat(new Uint8Array([0]), latin('image/jpeg'), new Uint8Array([3, 0]), meta.cover)));
+  if (meta.chapters.length){
+    const ids = meta.chapters.map((_, i) => 'ch' + i);
+    fr.push(frame('CTOC', cat(latin('toc'), new Uint8Array([3, ids.length]), ...ids.map(latin), text('TIT2', 'Chapters'))));
+    meta.chapters.forEach((c, i) => fr.push(frame('CHAP', cat(latin(ids[i]), be32(Math.round(c.start * 1000)), be32(Math.round(c.end * 1000)),
+      be32(0xFFFFFFFF), be32(0xFFFFFFFF), text('TIT2', c.title)))));
+  }
+  const body = cat(...fr), n = body.length;
+  return cat(te.encode('ID3'), new Uint8Array([3, 0, 0, n >>> 21 & 127, n >>> 14 & 127, n >>> 7 & 127, n & 127]), body);
+}
+// cover art: the gold emblem on night blue, with the document's title
+async function kcover(title){
+  try {
+    const c = document.createElement('canvas'); c.width = c.height = 800;
+    const g = c.getContext('2d');
+    const bg = g.createRadialGradient(400, 300, 40, 400, 360, 560); bg.addColorStop(0, '#2a2440'); bg.addColorStop(1, '#0e0f18');
+    g.fillStyle = bg; g.fillRect(0, 0, 800, 800);
+    const img = new Image(); img.src = document.querySelector('link[rel=icon]').href; await img.decode();
+    g.drawImage(img, 230, 70, 340, 340);
+    const gold = g.createLinearGradient(0, 470, 0, 700); gold.addColorStop(0, '#fff3c4'); gold.addColorStop(.5, '#f1c650'); gold.addColorStop(1, '#c8921c');
+    g.fillStyle = gold; g.textAlign = 'center'; g.font = '700 54px Inter, system-ui, sans-serif';
+    const words = title.split(/\s+/), lines = []; let ln = '';
+    for (const w of words){ const t = ln ? ln + ' ' + w : w; if (g.measureText(t).width > 680 && ln){ lines.push(ln); ln = w; } else ln = t; }
+    if (ln) lines.push(ln);
+    const show = lines.slice(0, 3); if (lines.length > 3) show[2] = show[2].replace(/\s*\S*$/, '') + '…';
+    show.forEach((l, i) => g.fillText(l, 400, 520 + i * 66 - (show.length - 1) * 20));
+    g.fillStyle = '#a79f8d'; g.font = '500 28px Inter, system-ui, sans-serif'; g.fillText('Narrated by Audiobot', 400, 750);
+    const blob = await new Promise(r => c.toBlob(r, 'image/jpeg', 0.88));
+    return new Uint8Array(await blob.arrayBuffer());
+  } catch { return null; }
+}
+
 function kopen(){
   if (!sents.length) return;
   if (!kjob){
@@ -695,8 +999,11 @@ async function kstart(sample){
   store.set('ra-kvoice', voice);
   kshow('#krun'); $('#kbar').style.width = '0'; $('#keta').textContent = ''; $('#kstat').textContent = 'Getting ready…';
   try { await loadLame(); } catch { kfail('The MP3 maker couldn’t load. Check your internet connection and try again.'); return; }
-  const base = (($('#name').textContent || 'audiobot').replace(/\.pdf$/i, '').replace(/[\\/:*?"<>|]+/g, ' ').trim() || 'audiobot');
-  kjob = {id: Date.now(), sample, chunks, enc: new lamejs.Mp3Encoder(1, SR, 64), parts: [], done: 0, secs: 0, t0: 0,
+  const base = ((doc?.title || $('#name').textContent || 'audiobot').replace(/\.pdf$/i, '').replace(/[\\/:*?"<>|]+/g, ' ').trim() || 'audiobot');
+  const chs = sample || !$('#kchap').checked ? [] : kchapters(a, b);
+  chunks.forEach(c => { c.ch = null; });
+  for (const ch of chs){ const k = chunks.findIndex(c => c.s0 >= ch.s); if (k >= 0 && chunks[k].ch === null) chunks[k].ch = ch.title; }
+  kjob = {id: Date.now(), sample, chunks, marks: [], tags: !sample && $('#kchap').checked, enc: new lamejs.Mp3Encoder(1, SR, 64), parts: [], done: 0, secs: 0, t0: 0,
           total: chunks.reduce((t, c) => t + c.t.length, 0), chars: 0, files: {},
           name: base + (a === 1 && b === lastPage() ? '' : ` (pages ${a}-${b})`) + (sample ? ' sample' : '') + '.mp3'};
   try { wake = await navigator.wakeLock?.request('screen'); } catch {}
@@ -726,6 +1033,7 @@ function konmsg({data: m}){
     $('#kbar').style.width = '0';
   } else if (m.type === 'chunk'){
     const c = kjob.chunks[m.i];
+    if (c.ch !== null && c.ch !== undefined) kjob.marks.push({title: c.ch, start: kjob.secs});
     kencode(m.pcm);
     if (c.pause) kencode(new Float32Array(Math.round(SR * c.pause)));
     kjob.done++; kjob.chars += c.t.length;
@@ -736,19 +1044,35 @@ function konmsg({data: m}){
     kbtn();
   } else if (m.type === 'done'){
     const tail = kjob.enc.flush(); if (tail.length) kjob.parts.push(new Uint8Array(tail));
+    const job = kjob;
+    if (job.tags){
+      // the first chapter starts at 0 so the whole file is covered
+      if (job.marks.length && job.marks[0].start > 0) job.marks[0].start = 0;
+      const chapters = job.marks.map((c, i, a) => ({title: c.title, start: c.start, end: i + 1 < a.length ? a[i + 1].start : job.secs}));
+      job.chapters = chapters.length;
+      kcover(doc?.title || 'Audiobot').then(cover => { job.parts.unshift(id3({title: doc?.title || 'Audiobot', cover, chapters})); kfinish(job); });
+      return;
+    }
+    kfinish(job);
+  } else if (m.type === 'error') kfail('Something went wrong making the audio: ' + m.message);
+}
+function kfinish(job){
+  if (kjob !== job) return;   // cancelled meanwhile
+  {
+    const kjob = job;
     const blob = new Blob(kjob.parts, {type: 'audio/mpeg'});
     if (kurl) URL.revokeObjectURL(kurl);
     kurl = URL.createObjectURL(blob);
     $('#kaudio').src = kurl;
     $('#kdl').href = kurl; $('#kdl').download = kjob.name;
-    $('#kdone').textContent = (kjob.sample ? 'Sample ready: ' : 'Your MP3 is ready: ') + `${mins(kjob.secs)} of audio, ${(blob.size / 1e6).toFixed(1)} MB.`;
+    $('#kdone').textContent = (kjob.sample ? 'Sample ready: ' : kjob.tags ? 'Your audiobook is ready: ' : 'Your MP3 is ready: ') + `${mins(kjob.secs)} of audio` + (kjob.chapters ? `, ${kjob.chapters} chapters` : '') + `, ${(blob.size / 1e6).toFixed(1)} MB.`;
     $('#kdl').textContent = kjob.sample ? 'Download sample' : 'Download MP3';
     $('#kdlnote').classList.toggle('hide', window.self === window.top);
     const wasSample = kjob.sample;
     kend(); kshow('#kdonebox');
     if (wasSample) $('#kaudio').play().catch(() => {});
     if ($('#mp3').classList.contains('hide')) $('#mp3btn').textContent = 'MP3 ready ✓';
-  } else if (m.type === 'error') kfail('Something went wrong making the audio: ' + m.message);
+  }
 }
 function kend(){ kjob = null; try { wake?.release(); } catch {} wake = null; kbtn(); }
 function kfail(msg){
@@ -766,7 +1090,7 @@ $('#kagain').addEventListener('click', () => { kshow('#kform'); kestimate(); });
 document.querySelectorAll('.kclose').forEach(b => b.addEventListener('click', kclose));
 $('#mp3').addEventListener('click', e => { if (e.target.id === 'mp3') kclose(); });
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('#mp3').classList.contains('hide')) kclose(); });
-['#pfrom','#pto','#kspeed'].forEach(id => $(id).addEventListener('change', kestimate));
+['#pfrom','#pto','#kspeed','#kchap'].forEach(id => $(id).addEventListener('change', kestimate));
 window.addEventListener('beforeunload', e => { if (kjob && !kjob.sample){ e.preventDefault(); e.returnValue = ''; } });
 
 // ---------- theme ----------
