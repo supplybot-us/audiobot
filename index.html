@@ -151,14 +151,89 @@ input[type=range]{accent-color:var(--acc);width:110px;height:44px}
 #etitle{width:100%;font:600 22px/1.3 Inter,system-ui,sans-serif;border:0;border-bottom:1px solid var(--line);background:transparent;color:var(--ink);padding:12px 2px;margin-top:10px}
 #etext{width:100%;min-height:min(46vh,420px);font:400 var(--fs)/1.7 Spectral,Georgia,serif;border:1px solid var(--line);border-radius:12px;background:var(--bg);color:var(--ink);padding:14px;resize:vertical}
 #edel.sure{background:#b42318;color:#fff;border-color:#b42318}
+.mname{display:inline-flex;align-items:center;gap:12px;flex-wrap:wrap}
+#eedit2{min-height:40px;font-size:15px;padding:0 14px}
+#paywall{display:none}
+:root[data-locked] body{overflow:hidden}
+:root[data-locked] header,:root[data-locked] #bar,:root[data-locked] main{visibility:hidden}
+:root[data-locked] #paywall,#paywall.show{display:grid;place-items:center;position:fixed;inset:0;z-index:100;overflow:auto;padding:24px 16px;background:radial-gradient(ellipse 70% 60% at 50% 30%,#2a2440,#0e0f18 70%);color:#f4efe2}
+.pw{width:100%;max-width:520px;text-align:center}
+#pwlogo svg{width:min(100%,300px);height:auto;margin:0 auto 18px;display:block}
+.pw h2{font:700 clamp(26px,5vw,36px)/1.15 Inter,system-ui,sans-serif;margin:0 0 14px;color:#fff}
+.pw ul{list-style:none;padding:0;margin:0 auto 24px;display:grid;gap:8px;text-align:start;max-width:420px;color:#d8d1c0}
+.pw li::before{content:"✦";color:#f1c650;margin-inline-end:10px}
+.pwbtn{display:inline-flex;align-items:center;justify-content:center;min-height:54px;padding:0 28px;border-radius:999px;border:0;background:linear-gradient(180deg,#fff3c4,#f1c650 45%,#c8921c);color:#1b1407;font:700 18px/1 Inter,system-ui,sans-serif;text-decoration:none;cursor:pointer;box-shadow:0 8px 28px rgba(241,198,80,.28)}
+.pwbtn:focus-visible{outline:3px solid #fff3c4;outline-offset:3px}
+.pwsmall{font-size:14px;color:#a79f8d;margin:12px 0 0}
+#pwform{margin-top:28px;padding-top:20px;border-top:1px solid rgba(255,255,255,.12);display:grid;gap:8px;text-align:start}
+#pwform label{font-size:14px;color:#d8d1c0}
+.pwrow{display:flex;gap:8px}
+#pwkey{flex:1;min-width:0;font:600 16px/1 ui-monospace,Menlo,monospace;letter-spacing:.04em;min-height:48px;border-radius:10px;border:1px solid rgba(255,255,255,.25);background:rgba(255,255,255,.06);color:#fff;padding:0 12px;text-transform:uppercase}
+.pw button:not(.pwbtn){min-height:48px;border-radius:10px;border:1px solid rgba(255,255,255,.3);background:transparent;color:#fff;font:600 16px Inter,sans-serif;padding:0 16px;cursor:pointer}
+.pwkeyshow code{font:700 20px ui-monospace,Menlo,monospace;color:#f1c650;letter-spacing:.06em}
+#pwthanks .pwsmall{margin-bottom:22px}
+#pwmsg{min-height:1.4em;margin:16px 0 0;color:#ffcf8a;font-size:15px}
+.etimer{display:flex;flex-wrap:wrap;gap:10px;align-items:end;margin-top:12px;padding:12px;border:1px dashed var(--line);border-radius:12px}
+.etimer label{display:grid;gap:4px;font-size:14px;color:var(--mute)}
+.etimer input{font:inherit;font-size:16px;min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);padding:0 10px}
+.etimer .sub{flex-basis:100%;margin:0}
+.ebadge{color:var(--acc);font-weight:600;font-size:14px}
+#etop:empty{display:none}
+#etop{margin:12px 0 0}
+.ring{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.ring button{min-height:40px}
 .hide{display:none!important}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 <script>try{const t=JSON.parse(localStorage.getItem('ra-theme')||'{}'),r=document.documentElement;if(t.mode&&t.mode!=='auto')r.dataset.mode=t.mode;if(t.acc)r.style.setProperty('--acc',t.acc);if(t.fs)r.style.setProperty('--fs',t.fs);if(t.style==='journal')r.dataset.style='journal'}catch{}</script>
+<script>
+// ===== Selling Voxy: fill in these two links after setting up Stripe and the license server (see SETUP.md) =====
+window.VOXY_PAY = {
+  link: '',      // your Stripe Payment Link, e.g. https://buy.stripe.com/abc123
+  api: '',       // your Voxy license server (Apps Script web app URL ending in /exec)
+  price: '$19'   // the price shown on the unlock screen (the real price is set in Stripe)
+};
+// Voxy only asks for payment on its live address, once both links are filled in.
+(function(){ try {
+  var P = window.VOXY_PAY;
+  P.on = !!(P.link && P.api && /(^|\.)supplybot\.us$|\.github\.io$/.test(location.hostname));
+  if (!P.on) return;
+  var L = JSON.parse(localStorage.getItem('voxy-license') || 'null');
+  if (!(L && L.ok && Date.now() - L.checked < 30 * 864e5) || /[?&]paid=/.test(location.search)) document.documentElement.dataset.locked = '1';
+} catch (e) { document.documentElement.dataset.locked = '1'; } })();
+</script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js"></script>
 </head>
 <body>
+<div id="paywall" role="dialog" aria-modal="true" aria-labelledby="pwh">
+  <div class="pw">
+    <div id="pwlogo" aria-hidden="true"></div>
+    <div id="pwsell">
+      <h2 id="pwh">Your documents, read aloud.</h2>
+      <ul>
+        <li>Natural voices and accents read any PDF, even scanned pages</li>
+        <li>Save it as an MP3 or a full audiobook with chapters</li>
+        <li>Write your own journal and hear it read back</li>
+        <li>Private: your files never leave your device</li>
+      </ul>
+      <a id="pwbuy" class="pwbtn" href="#"><span>Unlock Voxy · <span id="pwprice"></span> once</span></a>
+      <p class="pwsmall">Secure checkout by Stripe. Pay once, use it forever on up to 5 devices.</p>
+      <form id="pwform">
+        <label for="pwkey">Already bought it? Enter your license key</label>
+        <div class="pwrow"><input id="pwkey" placeholder="VOXY-XXXX-XXXX-XXXX" autocomplete="off" autocapitalize="characters" spellcheck="false"><button type="submit">Unlock</button></div>
+      </form>
+    </div>
+    <div id="pwthanks" class="hide">
+      <h2>You’re in. Thank you!</h2>
+      <p>Voxy is unlocked on this device. Your license key:</p>
+      <p class="pwkeyshow"><code id="pwkeyv"></code> <button type="button" id="pwcopy">Copy</button></p>
+      <p class="pwsmall" id="pwmail"></p>
+      <button type="button" id="pwgo" class="pwbtn">Start using Voxy</button>
+    </div>
+    <p id="pwmsg" role="status"></p>
+  </div>
+</div>
 <div id="wall"></div>
 <header><div class="wrap">
   <h1 class="brand"><svg viewBox="-4 52 800 282" role="img" aria-label="Voxy"><defs><linearGradient id="agd" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff3c4"/><stop offset="0.25" stop-color="#f5d061"/><stop offset="0.5" stop-color="#c8921c"/><stop offset="0.72" stop-color="#f1c650"/><stop offset="1" stop-color="#9c6a10"/></linearGradient><linearGradient id="agv" x1="0" y1="730" x2="0" y2="-20" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#fff3c4"/><stop offset="0.25" stop-color="#f5d061"/><stop offset="0.5" stop-color="#c8921c"/><stop offset="0.72" stop-color="#f1c650"/><stop offset="1" stop-color="#9c6a10"/></linearGradient></defs><path fill="url(#agv)" transform="translate(0.0 262) scale(0.3 -0.3)" d="M365 -9Q337 -9 317.5 1.5Q298 12 289 33L47 586Q31 623 39.5 643.5Q48 664 86 682Q112 697 130.5 697.5Q149 698 162.5 685.5Q176 673 186 648L363 205L541 645Q551 671 564.5 684.0Q578 697 597.0 697.0Q616 697 642 682Q685 662 690.5 640.5Q696 619 680 583L438 33Q429 14 409.5 2.5Q390 -9 365 -9Z"/><g transform="translate(210.1 56.4) scale(1.02)"><mask id="abm" maskUnits="userSpaceOnUse" x="0" y="0" width="256" height="256">
@@ -226,7 +301,7 @@ input[type=range]{accent-color:var(--acc);width:110px;height:44px}
   </section>
 
   <section id="reader" class="hide">
-    <div id="meta"><strong id="name"></strong><span id="pos"></span></div>
+    <div id="meta"><span class="mname"><strong id="name"></strong><button type="button" id="eedit2" class="hide">✎ Edit entry</button></span><span id="pos"></span></div>
     <div id="warn" class="note hide"></div>
     <article id="doc"></article>
   </section>
@@ -248,6 +323,7 @@ input[type=range]{accent-color:var(--acc);width:110px;height:44px}
       <div class="jhead"><h2 id="eh">My journal</h2><button type="button" class="eclose" aria-label="Close">✕</button></div>
       <p class="sub">Write your own entries, then press Listen to hear them in the accent and voice you’ve chosen. Save them as MP3s from the reader too.</p>
       <div class="row" style="margin-top:0"><button type="button" id="enew" class="primary">+ New entry</button><button type="button" id="eall">▶ Listen to all</button></div>
+      <p class="sub" id="etop"></p>
       <div id="elist"></div>
       <div class="row efoot">
         <button type="button" id="edl">Download all</button>
@@ -261,6 +337,13 @@ input[type=range]{accent-color:var(--acc);width:110px;height:44px}
       <input id="etitle" type="text" placeholder="Title (optional)" aria-label="Title" maxlength="140">
       <p id="edate" class="sub"></p>
       <textarea id="etext" placeholder="Write anything: today, a dream, an intention, a prayer…" aria-label="Entry"></textarea>
+      <div class="etimer">
+        <label>⏰ Play this entry at <input type="time" id="etime"></label>
+        <label>Repeat <select id="erep"><option value="once">Once</option><option value="daily">Every day</option><option value="weekdays">Weekdays</option><option value="weekends">Weekends</option></select></label>
+        <label id="edayl">On <input type="date" id="eday"></label>
+        <button type="button" id="enotimer">No timer</button>
+        <p class="sub" id="enext"></p>
+      </div>
       <div class="row">
         <button type="button" id="elisten" class="primary">▶ Listen</button>
         <button type="button" id="edone">Done</button>
@@ -591,6 +674,7 @@ function showDoc(meta, paras){
   else if (n){ w.textContent = (meta.ocrFail ? `${n} scanned page${n > 1 ? 's' : ''} couldn’t be read (the text reader didn’t load).` : `${n} scanned page${n > 1 ? 's were' : ' was'} read with text recognition. A few words may be off.`) + (cur > 0 ? ' Picking up where you left off.' : ''); w.classList.remove('hide'); }
   else if (cur > 0){ w.textContent = 'Picking up where you left off. Click any sentence to start somewhere else.'; w.classList.remove('hide'); }
   else w.classList.add('hide');
+  $('#eedit2').classList.toggle('hide', meta.kind !== 'entries');
   mark(false);
   window.scrollTo(0, 0);
 }
@@ -820,7 +904,7 @@ function recentShow(){
 recentShow();
 
 // ---------- My journal: your own entries, read back in your chosen voice ----------
-let entries = [], eopen = null, etimer = 0;
+let entries = [], eopen = null, etimer = 0, ereader = false;
 try { entries = JSON.parse(store.get('ra-entries') || '[]'); } catch { entries = []; }
 const edate = t => new Date(t).toLocaleDateString(undefined, {weekday: 'short', month: 'long', day: 'numeric', year: 'numeric'});
 const elabel = e => (e.title || 'Untitled') + ' · ' + new Date(e.created).toLocaleDateString(undefined, {month: 'short', day: 'numeric', year: 'numeric'});
@@ -831,21 +915,29 @@ function esave(){
 function elistPaint(){
   const list = entries.slice().sort((a, b) => b.updated - a.updated);
   $('#eall').disabled = !entries.length;
+  etopPaint();
   $('#elist').innerHTML = list.length ? list.map(e => `<div class="eit" data-id="${esc(e.id)}">
       <strong>${esc(e.title || 'Untitled')}</strong>
-      <span class="sub">${esc(edate(e.created))}</span>
+      <span class="sub">${esc(edate(e.created))}</span>${e.alarm?.on ? `<span class="ebadge">⏰ ${esc(elabelTimer(e.alarm))}</span>` : ''}
       <p>${esc(e.text.slice(0, 300) || 'Nothing written yet.')}</p>
       <div class="row"><button type="button" class="eplay">▶ Listen</button><button type="button" class="eedit">Edit</button></div></div>`).join('')
     : '<p class="sub">No entries yet. Press + New entry to write your first one.</p>';
 }
+function etopPaint(){
+  const next = entries.map(e => ({e, t: enext(e)})).filter(x => x.t).sort((a, b) => a.t - b.t)[0];
+  $('#etop').textContent = next ? `⏰ Next: “${next.e.title || 'Untitled'}”, ${efmtWhen(next.t)}. Keep Voxy open (a background tab is fine) for timers to play.` : '';
+}
 function eshow(view){ $('#elistv').classList.toggle('hide', view !== 'list'); $('#eeditv').classList.toggle('hide', view !== 'edit'); }
 function eopenModal(){ elistPaint(); eshow('list'); $('#entries').classList.remove('hide'); $('#enew').focus(); }
-function ecloseModal(){ if (eopen) eleave(); $('#entries').classList.add('hide'); $('#ebtn').focus(); }
+function ecloseModal(){ if (eopen) eleave(); $('#entries').classList.add('hide'); erefresh(); $('#ebtn').focus(); }
 function eedit(id){
   const e = entries.find(x => x.id === id); if (!e) return;
   eopen = id;
   $('#etitle').value = e.title; $('#etext').value = e.text; $('#edate').textContent = edate(e.created);
   $('#esaved').textContent = ''; $('#edel').classList.remove('sure'); $('#edel').textContent = 'Delete';
+  const a = e.alarm || {};
+  $('#etime').value = a.on ? a.time : ''; $('#erep').value = a.repeat || 'daily'; $('#eday').value = a.date || ymd(new Date());
+  etimerPaint(e);
   eshow('edit'); $('#etext').focus();
 }
 function eflush(){
@@ -868,23 +960,40 @@ function eparas(list){
   });
   return paras;
 }
+// open entries in the reader; ids = null means all of them, oldest first
+function eshowDoc(ids, keepPlace){
+  const list = ids ? entries.filter(e => ids.includes(e.id)) : entries.slice().sort((a, b) => a.created - b.created);
+  if (!list.length) return false;
+  const one = list.length === 1, at = cur;
+  showDoc({kind: 'entries', name: one ? (list[0].title || 'Journal entry') : 'My journal: all entries', title: one ? (list[0].title || 'Journal entry') : 'My journal',
+           pages: list.length, labels: list.map(elabel), ids: list.map(e => e.id), all: !ids,
+           key: one ? 'ra-pos:entry:' + list[0].id : 'ra-pos:entries:all'}, eparas(list));
+  cur = keepPlace ? Math.min(at, Math.max(sents.length - 1, 0)) : one ? 0 : cur;
+  mark(false);
+  return true;
+}
 function elisten(ids){
   eflush();
-  const list = ids ? entries.filter(e => ids.includes(e.id)) : entries.slice().sort((a, b) => a.created - b.created);
-  if (!list.length) return;
-  const one = list.length === 1;
   $('#entries').classList.add('hide');
-  showDoc({kind: 'entries', name: one ? (list[0].title || 'Journal entry') : 'My journal: all entries', title: one ? (list[0].title || 'Journal entry') : 'My journal',
-           pages: list.length, labels: list.map(elabel), key: one ? 'ra-pos:entry:' + list[0].id : 'ra-pos:entries:all'}, eparas(list));
-  if (one){ cur = 0; mark(false); }
-  play();
+  if (eshowDoc(ids)) play();
+}
+// after editing, show the changes if an entry is open in the reader
+function erefresh(){
+  if (doc?.kind !== 'entries') return;
+  const ids = doc.all ? null : doc.ids.filter(id => entries.some(e => e.id === id));
+  if (!eshowDoc(ids && ids.length ? ids : null, true)) $('#eedit2').classList.add('hide');
 }
 function edownload(name, text, type){
   const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], {type}));
   a.download = name; document.body.appendChild(a); a.click(); a.remove();
   if (window.self !== window.top) $('#emsg').textContent = 'If nothing downloaded, open Voxy at audiobot.supplybot.us and try there.';
 }
-$('#ebtn').addEventListener('click', eopenModal);
+$('#ebtn').addEventListener('click', () => { ereader = false; eopenModal(); });
+$('#eedit2').addEventListener('click', () => {
+  const id = doc?.ids?.[(sents[cur]?.page || 1) - 1] || doc?.ids?.[0];
+  if (!id || !entries.some(e => e.id === id)) return;
+  stop(); ereader = true; eopenModal(); eedit(id);
+});
 $('#ewrite').addEventListener('click', () => { eopenModal(); enew(); });
 document.querySelectorAll('.eclose').forEach(b => b.addEventListener('click', ecloseModal));
 $('#entries').addEventListener('click', e => { if (e.target.id === 'entries') ecloseModal(); });
@@ -902,7 +1011,7 @@ function eleave(){
   eopen = null; elistPaint(); eshow('list');
 }
 $('#eback').addEventListener('click', eleave);
-$('#edone').addEventListener('click', eleave);
+$('#edone').addEventListener('click', () => { const back = ereader; eleave(); if (back){ ereader = false; ecloseModal(); } });
 $('#elisten').addEventListener('click', () => elisten([eopen]));
 $('#edel').addEventListener('click', () => {
   const b = $('#edel');
@@ -923,6 +1032,7 @@ $('#eres').addEventListener('change', async e => {
     for (const x of list || []){
       if (!x || typeof x.text !== 'string' || !x.id) continue;
       const y = {id: String(x.id), title: String(x.title || ''), text: x.text, created: +x.created || Date.now(), updated: +x.updated || Date.now()};
+      if (x.alarm && typeof x.alarm === 'object' && /^\d\d:\d\d$/.test(x.alarm.time)) y.alarm = {on: !!x.alarm.on, time: x.alarm.time, repeat: RPT[x.alarm.repeat] ? x.alarm.repeat : 'daily', date: String(x.alarm.date || ''), set: +x.alarm.set || Date.now(), last: +x.alarm.last || 0};
       const have = entries.find(z => z.id === y.id);
       if (!have){ entries.push(y); added++; } else if (y.updated > have.updated){ Object.assign(have, y); added++; }
     }
@@ -931,6 +1041,169 @@ $('#eres').addEventListener('change', async e => {
 });
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('#entries').classList.contains('hide')) ecloseModal(); });
 window.addEventListener('pagehide', eflush);
+
+// ---------- timers: play an entry at a set time (while Voxy is open) ----------
+const RPT = {once: 'once', daily: 'every day', weekdays: 'on weekdays', weekends: 'at weekends'};
+const ymd = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+const atTime = (d, hhmm) => { const [h, m] = hhmm.split(':').map(Number); return new Date(d.getFullYear(), d.getMonth(), d.getDate(), h, m, 0, 0).getTime(); };
+const fmtClock = hhmm => { const [h, m] = hhmm.split(':').map(Number); return new Date(2000, 0, 1, h, m).toLocaleTimeString([], {hour: 'numeric', minute: '2-digit'}); };
+function okDay(a, d){
+  const w = d.getDay();
+  return a.repeat === 'daily' || (a.repeat === 'weekdays' && w > 0 && w < 6) || (a.repeat === 'weekends' && (w === 0 || w === 6)) || (a.repeat === 'once' && ymd(d) === a.date);
+}
+function enext(e, from = Date.now()){
+  const a = e.alarm; if (!a?.on || !a.time) return null;
+  const b = new Date(from);
+  for (let i = 0; i < 400; i++){
+    const d = new Date(b.getFullYear(), b.getMonth(), b.getDate() + i);
+    if (!okDay(a, d)) continue;
+    const t = atTime(d, a.time);
+    if (t > from) return t;
+    if (a.repeat === 'once') return null;
+  }
+  return null;
+}
+function efmtWhen(t){
+  const d = new Date(t), today = new Date(), tom = new Date(today.getFullYear(), today.getMonth(), today.getDate() + 1);
+  const clock = d.toLocaleTimeString([], {hour: 'numeric', minute: '2-digit'});
+  if (ymd(d) === ymd(today)) return 'today at ' + clock;
+  if (ymd(d) === ymd(tom)) return 'tomorrow at ' + clock;
+  return d.toLocaleDateString([], {weekday: 'long', month: 'short', day: 'numeric'}) + ' at ' + clock;
+}
+const elabelTimer = a => fmtClock(a.time) + ' ' + (a.repeat === 'once' ? 'on ' + new Date(a.date + 'T12:00').toLocaleDateString([], {month: 'short', day: 'numeric'}) : RPT[a.repeat]);
+function etimerPaint(e){
+  $('#edayl').classList.toggle('hide', $('#erep').value !== 'once');
+  const t = e && enext(e);
+  $('#enext').textContent = !e?.alarm?.on ? 'No timer. Pick a time to have this entry read to you then.'
+    : t ? `Plays ${efmtWhen(t)}. Keep Voxy open (a background tab is fine) for it to play.` : 'That time has already passed. Pick a later time or date.';
+}
+function etimerSet(){
+  const e = entries.find(x => x.id === eopen); if (!e) return;
+  const time = $('#etime').value;
+  if (!time) e.alarm = null;
+  else {
+    e.alarm = {on: true, time, repeat: $('#erep').value, date: $('#eday').value || ymd(new Date()), set: Date.now(), last: e.alarm?.last || 0};
+    if ('Notification' in window && Notification.permission === 'default') Notification.requestPermission().catch(() => {});
+  }
+  esave(); etimerPaint(e);
+}
+['#etime', '#erep', '#eday'].forEach(id => $(id).addEventListener('change', etimerSet));
+$('#enotimer').addEventListener('click', () => { $('#etime').value = ''; etimerSet(); });
+
+function etick(){
+  if (document.documentElement.dataset.locked) return;
+  const now = Date.now(), today = new Date();
+  for (const e of entries){
+    const a = e.alarm;
+    if (!a?.on || !a.time || !okDay(a, today)) continue;
+    const t = atTime(today, a.time);
+    // due now (up to 10 minutes late, e.g. a sleeping tab), not played yet, and set before it was due
+    if (t <= now && now - t < 10 * 60e3 && t > (a.last || 0) && t >= (a.set || 0) - 60e3){
+      a.last = now;
+      if (a.repeat === 'once') a.on = false;
+      esave();
+      efire(e);
+      break;
+    }
+  }
+}
+function efire(e){
+  const name = e.title || 'Journal entry';
+  if (eopen) eleave();
+  $('#entries').classList.add('hide'); $('#journal').classList.add('hide'); $('#mp3').classList.add('hide');
+  eshowDoc([e.id]);
+  const w = $('#warn'); w.textContent = '';
+  const box = document.createElement('div'); box.className = 'ring';
+  const txt = document.createElement('span'); txt.textContent = `⏰ ${new Date().toLocaleTimeString([], {hour: 'numeric', minute: '2-digit'})}: time for “${name}”.`;
+  const btn = document.createElement('button'); btn.type = 'button'; btn.textContent = '▶ Play it'; btn.addEventListener('click', () => { cur = 0; play(); });
+  box.append(txt, btn); w.append(box); w.classList.remove('hide');
+  play();   // some browsers only allow sound after you've clicked on the page once; the Play it button covers that
+  if (document.hidden && 'Notification' in window && Notification.permission === 'granted'){
+    try {
+      const n = new Notification('Voxy: ' + name, {body: 'Your journal entry is ready to play.', icon: document.querySelector('link[rel=apple-touch-icon]')?.href});
+      n.onclick = () => { window.focus(); n.close(); if (!playing) play(); };
+    } catch {}
+  }
+}
+setInterval(etick, 15000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) etick(); });
+setTimeout(etick, 1500);
+
+// ---------- paid access: Stripe checkout + license keys from the Voxy license server ----------
+(async () => {
+  const P = window.VOXY_PAY || {};
+  if (!P.on) return;
+  const root = document.documentElement;
+  const lock = () => { root.dataset.locked = '1'; };
+  const unlock = () => { delete root.dataset.locked; };
+  const msg = t => { $('#pwmsg').textContent = t; };
+  let dev = store.get('voxy-device');
+  if (!dev){ dev = (crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2)); store.set('voxy-device', dev); }
+  const lic = () => { try { return JSON.parse(store.get('voxy-license') || 'null'); } catch { return null; } };
+  const keep = key => store.set('voxy-license', JSON.stringify({key, ok: true, checked: Date.now()}));
+  const call = async q => {
+    const u = new URL(P.api); Object.entries(q).forEach(([k, v]) => u.searchParams.set(k, v));
+    const r = await fetch(u.href, {redirect: 'follow'});
+    if (!r.ok) throw new Error('http ' + r.status);
+    return r.json();
+  };
+  const ERR = {
+    bad_key: 'That doesn’t look like a Voxy key. It looks like VOXY-XXXX-XXXX-XXXX.',
+    unknown_key: 'That key wasn’t found. Check it against your purchase email.',
+    revoked: 'That key has been switched off.',
+    too_many_devices: 'That key is already in use on 5 devices.',
+    not_paid: 'Your payment hasn’t gone through yet. Wait a minute, then reload this page.',
+    session_not_found: 'We couldn’t find that payment. If you were charged, reply to your Stripe receipt email.',
+    wrong_product: 'That payment wasn’t for Voxy.',
+    not_set_up: 'Voxy’s checkout isn’t finished being set up yet.',
+    bad_session: 'That payment link looks wrong. If you were charged, reply to your Stripe receipt email.'
+  };
+  const OFFLINE = 'Couldn’t reach the license server. Check your internet connection and try again.';
+  $('#pwlogo').innerHTML = document.querySelector('.brand svg')?.outerHTML || '';
+  $('#pwprice').textContent = P.price || '';
+  $('#pwbuy').href = P.link;
+  const thanks = (key, email) => {
+    lock(); $('#pwsell').classList.add('hide'); $('#pwthanks').classList.remove('hide');
+    $('#pwkeyv').textContent = key;
+    $('#pwmail').textContent = email ? `We’ve also emailed it to ${email}. Keep it to unlock Voxy on your other devices.` : 'Save this key to unlock Voxy on your other devices.';
+    $('#pwgo').focus();
+  };
+  $('#pwgo').addEventListener('click', () => { unlock(); msg(''); });
+  $('#pwcopy').addEventListener('click', async () => { try { await navigator.clipboard.writeText($('#pwkeyv').textContent); $('#pwcopy').textContent = 'Copied'; } catch { $('#pwcopy').textContent = 'Select and copy it'; } });
+  $('#pwform').addEventListener('submit', async e => {
+    e.preventDefault();
+    const key = $('#pwkey').value.trim().toUpperCase().replace(/\s+/g, '');
+    if (!/^VOXY(-[A-Z0-9]{4}){3}$/.test(key)){ msg(ERR.bad_key); return; }
+    msg('Checking your key…');
+    try {
+      const r = await call({action: 'verify', key, device: dev});
+      if (r.ok){ keep(key); msg(''); unlock(); } else msg(ERR[r.error] || 'That key didn’t work.');
+    } catch { msg(OFFLINE); }
+  });
+
+  const sp = new URLSearchParams(location.search), session = sp.get('paid');
+  if (session){
+    // back from Stripe checkout: turn the payment into a license key
+    lock(); msg('Finishing your purchase…');
+    try {
+      const r = await call({action: 'claim', session});
+      if (r.ok){
+        keep(r.key);
+        call({action: 'verify', key: r.key, device: dev}).catch(() => {});
+        history.replaceState(null, '', location.pathname);
+        msg(''); thanks(r.key, r.email);
+      } else msg(ERR[r.error] || 'Something went wrong finishing your purchase.');
+    } catch { msg(OFFLINE + ' Then reload this page; you won’t be charged again.'); }
+    return;
+  }
+  const L = lic();
+  if (!L?.key) return;   // locked by the early check; the unlock screen is showing
+  try {
+    const r = await call({action: 'verify', key: L.key, device: dev});
+    if (r.ok){ keep(L.key); unlock(); }
+    else if (['revoked', 'unknown_key', 'too_many_devices'].includes(r.error)){ store.set('voxy-license', ''); lock(); msg(ERR[r.error]); }
+  } catch { /* offline: a key checked in the last 30 days keeps working */ }
+})();
 
 // ---------- reading journal: saved sentences with your notes, per document ----------
 let journal = [];
